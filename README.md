@@ -42,9 +42,9 @@ python -m pytest -q
 python -m streamlit run app.py
 ```
 
-**One-minute demo.** Leave sample policies enabled and click **Run Audit**. Compare the two access code rules. Select HIGH and inspect the destruction dates. Download JSON to see the cited versions and pages. Exports include all findings.
+**One-minute demo.** The Sample audit opens automatically. To repeat it, click **Run Audit**. Compare the two access code rules. Select HIGH and inspect the destruction dates. Download JSON to see the cited versions and pages. Exports include all findings.
 
-For live comparison, supply `OPENAI_API_KEY` through your secret manager or hosting environment and disable sample mode. Extracted text goes to OpenAI. Use only approved files. Add first-page lines such as `Version: 2` and `Effective date: 2026-01-01` and use section headings such as `## 4.1 Retention`. Missing fields display as unknown. Markdown uses page 1.
+For live comparison, supply `OPENAI_API_KEY` through your secret manager or hosting environment and select **Upload policies**. Extracted text goes to OpenAI. Use only approved files. Add first-page lines such as `Version: 2` and `Effective date: 2026-01-01` and use section headings such as `## 4.1 Retention`. Missing fields display as unknown. Markdown uses page 1.
 
 For batch indexing, place files in `data/` and run `python -m src.ingest`. The persistent `policy_clauses` collection in `.chroma/` stores text and vectors locally. The upload UI runs independently of this index.
 

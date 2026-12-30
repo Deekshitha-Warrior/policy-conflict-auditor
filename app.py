@@ -2,36 +2,65 @@ import csv
 import hashlib
 import io
 import os
+import re
+from html import escape
+from pathlib import Path
 
 import streamlit as st
 
 from src.auditor import audit
-from src.ingest import load, parse
+from src.ingest import parse
+from src.schemas import ConflictItem
 
-st.set_page_config(page_title="Policy Conflict Auditor", layout="wide")
-st.markdown(
-    """<style>.block-container{max-width:1100px;padding-top:3rem}
-h1{letter-spacing:-1.6px} h3{letter-spacing:-.6px}</style>""",
-    unsafe_allow_html=True,
+st.set_page_config(page_title="PolicyLens | Conflict auditor", layout="wide")
+st.html(Path("style.css"))
+sample_label = "Sample audit"
+st.html(
+    """<div class="mast"><strong>PolicyLens</strong><span>Review workspace</span><small>Policy governance</small></div>"""
 )
-st.markdown(":green[**POLICY REVIEW   /   01**]")
-st.title("Policy Conflict Auditor")
-st.write(
-    "Compare obligations across two documents and trace each finding to its source."
+title, mode = st.columns([1.75, 1], vertical_alignment="center")
+title.html(
+    '<div class="headline">Policy conflict auditor</div><div class="sub">Compare policy clauses, verify citations and review recommended changes.</div>'
 )
-sample = st.toggle("Use sample policies · offline rules", value=True)
+sample = (
+    mode.segmented_control(
+        "Document source",
+        [sample_label, "Upload policies"],
+        default=sample_label,
+        label_visibility="collapsed",
+        width="stretch",
+        selection_mode="single",
+        required=True,
+    )
+    == sample_label
+)
+ready = bool(os.getenv("OPENAI_API_KEY"))
 if sample:
-    docs = load()
-    docs = [d for d in docs if d[0].source.doc_name in ("demo-a.md", "demo-b.md")]
+    docs = [
+        parse(name, Path("data", name).read_bytes())
+        for name in ("demo-a.md", "demo-b.md")
+    ]
     key = "demo"
+    st.html(
+        '<div class="docs">'
+        + "".join(
+            f'<div class="file"><b>{letter}</b><div><strong>{d[0].source.doc_name}</strong> <span>{role}</span><br><small>Version {d[0].source.version} &nbsp; · &nbsp; Effective {d[0].source.effective_date} &nbsp; · &nbsp; {len(d)} clauses</small></div></div>'
+            for letter, role, d in zip("AB", ["Baseline", "Comparison"], docs)
+        )
+        + "</div>"
+    )
 else:
-    st.info(
-        "Live audit sends extracted policy text to OpenAI for embedding and comparison. Use approved documents only."
+    if not ready:
+        st.warning(
+            "Live audits are unavailable. Set OPENAI_API_KEY in the service environment to enable analysis."
+        )
+    st.caption(
+        "PDF or Markdown · 10 MB per file. Running an audit sends extracted text to OpenAI. Use approved policies only."
     )
     files = [
         c.file_uploader(title, type=["md", "pdf"])
         for c, title in zip(
-            st.columns(2), ["Policy A · baseline", "Policy B · comparison"]
+            st.columns(2), ["Policy A · Baseline", "Policy B · Comparison"]
         )
     ]
     key = hashlib.sha256(
@@ -39,8 +68,23 @@ else:
     ).hexdigest()
 if st.session_state.get("key") != key:
     st.session_state.pop("report", None)
+    st.session_state.pop("severity", None)
     st.session_state.key = key
-if st.button("Run Audit", type="primary", disabled=not sample and not all(files)):
+    if sample:
+        st.session_state.report = audit(*docs)
+note, run = st.columns([3, 1], vertical_alignment="center")
+note.caption(
+    "Sample audit uses offline rules. No OpenAI requests are made."
+    if sample
+    else "Choose two policies with distinct filenames or versions."
+)
+if run.button(
+    "Run Audit",
+    icon=":material/play_arrow:",
+    type="primary",
+    width="stretch",
+    disabled=not sample and (not ready or not all(files)),
+):
     st.session_state.pop("report", None)
     try:
         client = None
@@ -64,18 +108,49 @@ if st.button("Run Audit", type="primary", disabled=not sample and not all(files)
         st.error(
             "Audit incomplete. Check document text, API access and citation validity."
         )
+
+
+def highlight(text):
+    return re.sub(
+        r"\b(?:must not|must|\d{4}-\d\d-\d\d)\b",
+        r"<mark>\g<0></mark>",
+        escape(text),
+        flags=re.IGNORECASE,
+    )
+
+
 if "report" in st.session_state:
     r = st.session_state.report
-    st.divider()
-    a, b, c = st.columns([2, 1, 1])
-    a.subheader(f"{len(r.conflicts)} findings")
-    a.caption(f"{r.engine} · {r.comparisons} comparisons")
+    n = len(r.conflicts)
+    st.html(
+        f'<div class="summary"><strong>Audit findings <em>{n}</em></strong><span>{r.comparisons} clause pairs reviewed</span></div>'
+    )
+    a, b, c = st.columns([4, 1, 1], vertical_alignment="center")
+    levels = ["All", "High", "Medium", "Low"]
+    labels = {
+        l: f"{l}  {sum(l == 'All' or i.severity == l.upper() for i in r.conflicts)}"
+        for l in levels
+    }
+    level = a.pills(
+        "Severity",
+        levels,
+        default="All",
+        format_func=labels.get,
+        key="severity",
+        label_visibility="collapsed",
+        required=True,
+    )
     b.download_button(
-        "Download JSON", r.model_dump_json(indent=2), "audit.json", "application/json"
+        "JSON",
+        r.model_dump_json(indent=2),
+        "audit.json",
+        "application/json",
+        icon=":material/download:",
+        width="stretch",
+        help="Download all findings",
     )
     buf = io.StringIO()
     writer = csv.writer(buf)
-    from src.schemas import ConflictItem
 
     writer.writerow(ConflictItem.model_fields)
     for item in r.conflicts:
@@ -85,25 +160,41 @@ if "report" in st.session_state:
                 for v in map(str, item.model_dump().values())
             ]
         )
-    c.download_button("Download CSV", buf.getvalue(), "audit.csv", "text/csv")
-    level = st.pills(
-        "Severity",
-        ["All", "HIGH", "MEDIUM", "LOW"],
-        default="All",
-        label_visibility="collapsed",
+    c.download_button(
+        "CSV",
+        buf.getvalue(),
+        "audit.csv",
+        "text/csv",
+        icon=":material/download:",
+        width="stretch",
+        help="Download all findings",
     )
-    for i in r.conflicts:
-        if level not in (None, "All", i.severity):
+    titles = {
+        "DIRECT": "Direct contradiction",
+        "TEMPORAL": "Conflicting dates or deadlines",
+        "SCOPE": "Scope mismatch",
+        "AMBIGUITY": "Ambiguous requirements",
+    }
+    count = 0
+    for number, i in enumerate(r.conflicts, 1):
+        if level != "All" and level.upper() != i.severity:
             continue
-        with st.container(border=True):
-            st.markdown(f":red-badge[{i.severity}]  **{i.conflict_type.title()}**")
-            for col, s, q in zip(
-                st.columns(2), [i.source_a, i.source_b], [i.clause_a, i.clause_b]
-            ):
-                col.text(f"{s.doc_name}  /  {s.section_id}  /  p. {s.page}")
-                col.caption(f"Version {s.version} · Effective {s.effective_date}")
-                col.text(q)
-            st.text(i.explanation + " " + i.recommended_resolution)
+        count += 1
+        quotes = "".join(
+            f'<div class="quote"><div><b>{letter}</b> {escape(s.doc_name)} &nbsp; / &nbsp; {escape(s.section_id)} &nbsp; · &nbsp; p. {s.page}</div><p>{highlight(q)}</p></div>'
+            for letter, s, q in zip(
+                "AB", [i.source_a, i.source_b], [i.clause_a, i.clause_b]
+            )
+        )
+        st.html(f"""<article class="finding"><div class="topic"><small>#{number:02}</small>{titles[i.conflict_type]}<span class="{i.severity}">● &nbsp;{i.severity.title()} severity</span></div>
+        <div class="reason">{escape(i.explanation)}</div><div class="quotes">{quotes}</div>
+        <div class="fix"><strong>Recommended action</strong> {escape(i.recommended_resolution)}</div></article>""")
+    if not count:
+        st.info(
+            "No findings match this severity. Select All to see the full report."
+            if n
+            else "No conflicts detected in the retrieved pairs."
+        )
     st.caption(
-        "Review findings with the policy owner. A clean result cannot prove consistency."
+        "Highlights mark obligation terms and ISO dates. Exports include all findings. Confirm recommendations with the policy owner."
     )
