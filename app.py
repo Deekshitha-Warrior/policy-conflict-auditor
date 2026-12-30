@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 import re
+import secrets
 from html import escape
 from pathlib import Path
 
@@ -34,7 +35,7 @@ sample = (
     )
     == sample_label
 )
-ready = bool(os.getenv("OPENAI_API_KEY"))
+
 if sample:
     docs = [
         parse(name, Path("data", name).read_bytes())
@@ -50,10 +51,25 @@ if sample:
         + "</div>"
     )
 else:
-    if not ready:
-        st.warning(
-            "Live audits are unavailable. Set OPENAI_API_KEY in the service environment to enable analysis."
+    token = os.getenv("AUDIT_ACCESS_CODE", "")
+    if not os.getenv("OPENAI_API_KEY") or len(token.strip()) < 16:
+        st.session_state.pop("report", None)
+        st.session_state.pop("key", None)
+        st.info(
+            "Live audits require the service owner to configure OPENAI_API_KEY and AUDIT_ACCESS_CODE in Render. The sample audit is available now."
         )
+        st.stop()
+    code = st.text_input(
+        "Private audit access code",
+        type="password",
+        help="Use the access code from the service owner. Never enter an OpenAI API key here.",
+    )
+    if not secrets.compare_digest(code.encode(), token.encode()):
+        st.session_state.pop("report", None)
+        st.session_state.pop("key", None)
+        if code:
+            st.error("Access code not recognized.")
+        st.stop()
     st.caption(
         "PDF or Markdown · 10 MB per file. Running an audit sends extracted text to OpenAI. Use approved policies only."
     )
@@ -72,38 +88,62 @@ if st.session_state.get("key") != key:
     st.session_state.key = key
     if sample:
         st.session_state.report = audit(*docs)
+if not sample and all(files):
+    try:
+        docs = [parse(f.name, f.getvalue()) for f in files]
+    except Exception:  # noqa: BLE001 - never display private document content
+        st.error(
+            "Could not extract text. Check both files and run OCR on scanned pages."
+        )
+        st.stop()
+    if (
+        docs[0][0].source.doc_name == docs[1][0].source.doc_name
+        and docs[0][0].source.version == docs[1][0].source.version
+    ):
+        st.error("Use distinct file names or versions.")
+        st.stop()
+    left, right = map(len, docs)
+    pairs = min(left, 3) * right
+    st.caption(
+        f"Baseline · {left} chunks   /   Comparison · {right} chunks   /   Up to {pairs} AI comparisons plus embeddings"
+    )
+    if pairs > 60 or left > 100:
+        st.warning(
+            "This audit exceeds the limit of 100 baseline chunks or 60 comparisons. Select shorter policy sections."
+        )
+        st.stop()
 note, run = st.columns([3, 1], vertical_alignment="center")
 note.caption(
     "Sample audit uses offline rules. No OpenAI requests are made."
     if sample
-    else "Choose two policies with distinct filenames or versions."
+    else "Use two distinct policies. OpenAI usage is billed to the service owner."
 )
 if run.button(
     "Run Audit",
     icon=":material/play_arrow:",
     type="primary",
     width="stretch",
-    disabled=not sample and (not ready or not all(files)),
+    disabled=not sample and not all(files),
 ):
     st.session_state.pop("report", None)
     try:
-        client = None
-        if not sample:
-            from openai import OpenAI
-
-            if not os.getenv("OPENAI_API_KEY"):
-                st.error("Configure OPENAI_API_KEY in the hosting environment.")
-                st.stop()
-            docs = [parse(f.name, f.getvalue()) for f in files]
-            if (
-                docs[0][0].source.doc_name == docs[1][0].source.doc_name
-                and docs[0][0].source.version == docs[1][0].source.version
-            ):
-                st.error("Use distinct file names or versions.")
-                st.stop()
-            client = OpenAI()
         with st.spinner("Comparing clauses and checking citations…"):
-            st.session_state.report = audit(*docs, client=client)
+            if sample:
+                st.session_state.report = audit(*docs)
+            else:
+                from openai import AuthenticationError, OpenAI, RateLimitError
+
+                try:
+                    with OpenAI(timeout=45, max_retries=1) as client:
+                        st.session_state.report = audit(*docs, client=client)
+                except AuthenticationError:
+                    st.error(
+                        "OpenAI rejected the service credential. Check the Render environment."
+                    )
+                except RateLimitError:
+                    st.error(
+                        "OpenAI usage limit reached. Check API quota and billing before retrying."
+                    )
     except Exception:  # noqa: BLE001 - avoid exposing provider or document details
         st.error(
             "Audit incomplete. Check document text, API access and citation validity."

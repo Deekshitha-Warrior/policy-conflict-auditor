@@ -6,7 +6,7 @@ Policy revisions can leave teams with incompatible instructions. Compare two PDF
 
 ![Offline demo showing direct and temporal conflicts with page references](demo.png)
 
-The public demo uses sample policies and offline rules. Allow a moment for the free service to wake up. Auditing uploaded files requires a separately configured OpenAI key.
+The public demo uses sample policies and offline rules. Allow a moment for the free service to wake up. Auditing uploaded files requires owner access and a configured OpenAI key.
 
 ## Architecture
 
@@ -46,13 +46,13 @@ python -m streamlit run app.py
 
 **One-minute demo.** The Sample audit opens automatically. To repeat it, click **Run Audit**. Compare the two access code rules. Select HIGH and inspect the destruction dates. Download JSON to see the cited versions and pages. Exports include all findings.
 
-For live comparison, supply `OPENAI_API_KEY` through your secret manager or hosting environment and select **Upload policies**. Extracted text goes to OpenAI. Use only approved files. Add first-page lines such as `Version: 2` and `Effective date: 2026-01-01` and use section headings such as `## 4.1 Retention`. Missing fields display as unknown. Markdown uses page 1.
+For live comparison, supply `OPENAI_API_KEY` and a separate random `AUDIT_ACCESS_CODE` (at least 16 characters) through your secret manager or hosting environment and select **Upload policies**. Extracted text goes to OpenAI. Use only approved files. Add first-page lines such as `Version: 2` and `Effective date: 2026-01-01` and use section headings such as `## 4.1 Retention`. Missing fields display as unknown. Markdown uses page 1.
 
 For batch indexing, place files in `data/` and run `python -m src.ingest`. The persistent `policy_clauses` collection in `.chroma/` stores text and vectors locally. The upload UI runs independently of this index.
 
 ## CI/CD auto-deploy
 
-1. In [Render](https://dashboard.render.com/), create a Blueprint linked to this repository on main using [render.yaml](render.yaml). Set the API key as a Render secret. Restrict access before exposing a paid API key to visitors.
+1. In [Render](https://dashboard.render.com/), create a Blueprint linked to this repository on main using [render.yaml](render.yaml). Set both secrets in the service Environment. Use the access code only in the upload view. Never enter the API key into the app.
 2. Copy the service deploy hook into the GitHub Actions repository secret `RENDER_DEPLOY_HOOK`. Keep both credentials out of Git.
 3. Push to main. Actions runs Ruff and pytest on Python 3.11 before posting to the hook. Missing hooks generate a warning and skip deployment. Pull requests run checks only. Verify service health at `/_stcore/health`.
 
@@ -65,4 +65,4 @@ Three synthetic pairs exercise the offline rules. Two expected findings (DIRECT 
 - Offline mode recognizes only narrowly phrased negations and exact date changes. It compares all sample pairs.
 - Heading detection is heuristic. Page boundaries can break context. Scans require OCR. Long sections split at paragraph, line, sentence or word boundaries with a 500-token maximum and up to 50 tokens of overlap.
 - Top-three retrieval can miss conflicts. Exact evidence checks cannot establish that an interpretation is correct. Review recommendations with a policy owner.
-- Live runs may use up to three model calls per comparison clause. The demo has no built-in authentication or usage quotas.
+- Live runs may use up to three model calls per comparison clause. A shared access code protects uploads. Each run allows up to 100 baseline chunks and 60 comparisons. Repeated runs can still incur charges.
