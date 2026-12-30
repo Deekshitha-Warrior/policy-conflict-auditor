@@ -1,0 +1,11 @@
+.env*
+.streamlit/*
+.chroma/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+data/*
+!data/demo-*.md
+!.streamlit/config.toml

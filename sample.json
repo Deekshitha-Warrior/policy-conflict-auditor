@@ -1,0 +1,50 @@
+{
+  "engine": "Offline rules",
+  "comparisons": 9,
+  "conflicts": [
+    {
+      "conflict_type": "DIRECT",
+      "severity": "HIGH",
+      "clause_a": "Staff must share access codes with contractors.",
+      "clause_b": "Staff must not share access codes with contractors.",
+      "source_a": {
+        "doc_name": "demo-a.md",
+        "version": "1",
+        "effective_date": "2026-01-01",
+        "section_id": "2.1 · Access control",
+        "page": 1
+      },
+      "source_b": {
+        "doc_name": "demo-b.md",
+        "version": "2",
+        "effective_date": "2026-01-01",
+        "section_id": "5 · Identity",
+        "page": 1
+      },
+      "explanation": "The same action is required and prohibited.",
+      "recommended_resolution": "Confirm which rule governs and amend the opposing clause."
+    },
+    {
+      "conflict_type": "TEMPORAL",
+      "severity": "HIGH",
+      "clause_a": "Records must be destroyed exactly on 2026-10-01.",
+      "clause_b": "Records must be destroyed exactly on 2026-12-01.",
+      "source_a": {
+        "doc_name": "demo-a.md",
+        "version": "1",
+        "effective_date": "2026-01-01",
+        "section_id": "3.2 · Records",
+        "page": 1
+      },
+      "source_b": {
+        "doc_name": "demo-b.md",
+        "version": "2",
+        "effective_date": "2026-01-01",
+        "section_id": "6 · Retention",
+        "page": 1
+      },
+      "explanation": "The same event has two mandatory dates.",
+      "recommended_resolution": "Agree on one date and update both schedules."
+    }
+  ]
+}

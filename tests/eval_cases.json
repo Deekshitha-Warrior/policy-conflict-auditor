@@ -1,0 +1,5 @@
+[
+["Staff must wear badges.","Staff must not wear badges.","DIRECT"],
+["Migration must start exactly on 2026-02-01.","Migration must start exactly on 2026-03-01.","TEMPORAL"],
+["Submit mileage receipts.","Lock the server room.",null]
+]
