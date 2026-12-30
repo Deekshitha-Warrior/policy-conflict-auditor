@@ -2,9 +2,11 @@
 
 Policy revisions can leave teams with incompatible instructions. Compare two PDFs or Markdown policies, inspect the exact passages behind each finding and export a review queue as JSON or CSV.
 
-[Sample report](sample.json) · [Test cases](tests/eval_cases.json) · [CI runs](https://github.com/Deekshitha-Warrior/policy-conflict-auditor/actions)
+[Open the live sample audit](https://policy-conflict-auditor.onrender.com/) · [Sample report](sample.json) · [Test cases](tests/eval_cases.json) · [CI runs](https://github.com/Deekshitha-Warrior/policy-conflict-auditor/actions)
 
 ![Offline demo showing direct and temporal conflicts with page references](demo.png)
+
+The public demo uses sample policies and offline rules. Allow a moment for the free service to wake up. Auditing uploaded files requires a separately configured OpenAI key.
 
 ## Architecture
 
