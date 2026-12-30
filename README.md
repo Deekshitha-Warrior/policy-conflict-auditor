@@ -2,7 +2,7 @@
 
 Policy revisions can leave teams with incompatible instructions. Compare two PDFs or Markdown policies, inspect the exact passages behind each finding and export a review queue as JSON or CSV.
 
-[Open the live sample audit](https://policy-conflict-auditor.onrender.com/) · [Sample report](sample.json) · [Test cases](tests/eval_cases.json) · [CI runs](https://github.com/Deekshitha-Warrior/policy-conflict-auditor/actions)
+[Open the live sample audit](https://policy-conflict-auditor.onrender.com/) · [Watch the 22-second walkthrough](https://raw.githubusercontent.com/Deekshitha-Warrior/policy-conflict-auditor/main/PolicyLens-demo.mp4) · [Sample report](sample.json) · [Test cases](tests/eval_cases.json) · [CI runs](https://github.com/Deekshitha-Warrior/policy-conflict-auditor/actions)
 
 ![Offline demo showing direct and temporal conflicts with page references](demo.png)
 
