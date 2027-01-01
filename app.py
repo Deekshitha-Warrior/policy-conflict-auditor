@@ -16,13 +16,16 @@ from src.schemas import ConflictItem
 st.set_page_config(page_title="PolicyLens | Conflict auditor", layout="wide")
 st.html(Path("style.css"))
 sample_label = "Sample audit"
-st.html(
-    """<div class="mast"><strong>PolicyLens</strong><span>Review workspace</span><small>Policy governance</small></div>"""
-)
+st.html("""
+<div class="mast"><strong>PolicyLens</strong><span>Policy review</span><a href="https://github.com/Deekshitha-Warrior/policy-conflict-auditor" target="_blank" rel="noopener">GitHub ↗</a></div>
+<section class="hero">
+<div class="intro"><div class="eyebrow">DOCUMENT COMPARISON</div>
+<h1>Policy conflict auditor</h1>
+<div class="deck">Find conflicting rules and deadlines. Compare the original clauses side by side.</div></div>
+<div class="scene" aria-hidden="true"><div class="stack"><div class="sheet base"></div><div class="sheet middle"></div><div class="sheet top"><i></i><i></i><i></i><i></i><i></i></div></div><div class="lens"><i></i></div></div>
+</section>""")
 title, mode = st.columns([1.75, 1], vertical_alignment="center")
-title.html(
-    '<div class="headline">Policy conflict auditor</div><div class="sub">Compare policy clauses, verify citations and review recommended changes.</div>'
-)
+title.html('<div class="sourceTitle">Policy documents</div>')
 sample = (
     mode.segmented_control(
         "Document source",
@@ -56,7 +59,7 @@ else:
         st.session_state.pop("report", None)
         st.session_state.pop("key", None)
         st.info(
-            "Live audits require the service owner to configure OPENAI_API_KEY and AUDIT_ACCESS_CODE in Render. The sample audit is available now."
+            "Private uploads are currently unavailable. Select Sample audit to explore a complete comparison."
         )
         st.stop()
     code = st.text_input(
